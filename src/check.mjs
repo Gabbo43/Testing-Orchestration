@@ -13,7 +13,7 @@ async function checkGemini() {
   const key = env('GEMINI_API_KEY');
   if (!key) return '⚠️  GEMINI_API_KEY not set';
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
-  return res.ok ? `✓ Gemini reachable (model: ${env('GEMINI_MODEL', 'gemini-2.5-pro')})` : `✗ Gemini ${res.status}`;
+  return res.ok ? `✓ Gemini reachable (model: ${env('GEMINI_MODEL', 'gemini-3.5-flash')})` : `✗ Gemini ${res.status}`;
 }
 
 async function checkJira() {

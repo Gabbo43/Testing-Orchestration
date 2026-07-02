@@ -6,13 +6,13 @@ function client() {
   return new GoogleGenAI({ apiKey: requireEnv('GEMINI_API_KEY') });
 }
 
-export async function geminiText({ prompt, model = env('GEMINI_MODEL', 'gemini-2.5-pro') }) {
+export async function geminiText({ prompt, model = env('GEMINI_MODEL', 'gemini-3.5-flash') }) {
   const ai = client();
   const resp = await ai.models.generateContent({ model, contents: prompt });
   return resp.text;
 }
 
-export async function geminiJSON({ system, user, model = env('GEMINI_MODEL', 'gemini-2.5-pro') }) {
+export async function geminiJSON({ system, user, model = env('GEMINI_MODEL', 'gemini-3.5-flash') }) {
   const ai = client();
   const resp = await ai.models.generateContent({
     model,
