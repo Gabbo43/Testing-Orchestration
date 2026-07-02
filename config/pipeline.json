@@ -1,6 +1,6 @@
 {
   "phases": {
-    "requirements": { "owner": "ChatGPT (OpenAI)", "modelEnv": "OPENAI_MODEL", "humanGate": true },
+    "requirements": { "owner": "Gemini (Google)", "modelEnv": "GEMINI_MODEL", "humanGate": true },
     "coding":       { "owner": "Claude Code", "runtime": "claude + Atlassian MCP (see templates/CLAUDE.md)" },
     "testing":      { "owner": "Claude Code", "runtime": "claude (unit / functional / e2e, per templates/CLAUDE.md)" },
     "visuals":      { "owner": "Gemini (Google)", "modelEnv": "GEMINI_MODEL" }

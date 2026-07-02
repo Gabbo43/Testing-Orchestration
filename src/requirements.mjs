@@ -1,4 +1,4 @@
-// PHASE 1 — Requirements Engineering (ChatGPT).
+// PHASE 1 — Requirements Engineering (Gemini).
 // Reads a raw brief/document -> produces a structured, INVEST-compliant backlog.
 // Output is written to disk for a HUMAN to review/edit before anything hits Jira.
 import fs from 'node:fs';

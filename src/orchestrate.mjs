@@ -14,7 +14,7 @@ async function main() {
   const auto = args.includes('--auto');
   const briefPath = args.find((a) => !a.startsWith('--'));
 
-  console.log('=== Phase 1: Requirements (ChatGPT) ===');
+  console.log('=== Phase 1: Requirements (Gemini) ===');
   await generateBacklog({ briefPath });
 
   if (!auto) {
@@ -27,7 +27,7 @@ async function main() {
   await pushBacklog({ dryRun: false });
 
   console.log('\n=== Phase 2 & 3 are next (manual) ===');
-  console.log('• Coding/testing: open Claude Code in your repo -> /gsd-new-project (reads tickets via the Atlassian MCP).');
+  console.log('• Coding/testing: open Claude Code in your repo and ask it to implement a ticket (reads tickets via the Atlassian MCP).');
   console.log('• Visuals:        npm run visual -- <TICKET-KEY> diagram');
 }
 
