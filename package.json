@@ -1,0 +1,21 @@
+{
+  "name": "ai-dev-orchestra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A connected multi-model engineering pipeline: ChatGPT writes requirements into Jira, Claude Code builds & tests from Jira, Gemini produces diagrams/images back onto Jira.",
+  "scripts": {
+    "requirements": "node src/requirements.mjs",
+    "push": "node src/push-to-jira.mjs",
+    "visual": "node src/gemini-visual.mjs",
+    "orchestrate": "node src/orchestrate.mjs",
+    "check": "node src/check.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "latest",
+    "openai": "latest"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  }
+}

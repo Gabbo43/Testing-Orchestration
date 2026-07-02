@@ -1,0 +1,14 @@
+node_modules/
+.env
+outputs/*
+!outputs/.gitkeep
+*.log
+
+# app/ (OPD-Vertex product code)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+app/frontend/dist/
+app/frontend/test-results/
+app/frontend/playwright-report/
