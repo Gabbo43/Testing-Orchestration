@@ -8,12 +8,16 @@ text manually if MCP access is available.
 ## Product code location
 
 The repo root (`src/`, `config/`, `templates/`, etc.) is the **orchestration
-pipeline only** — do not add product code there. The actual product being built
-from Jira tickets (backend, frontend, models, infra, whatever the ticket calls
-for) lives under **`app/`**, a greenfield subfolder with no existing scaffold.
-The first ticket(s) touching `app/` will need to establish the stack and layout
-(see the brief in `inputs/` for suggested technical direction) — treat that as
-part of Stage 1/2 below, not something to assume silently.
+pipeline only** — do not add product code here. The actual product (OPD-Vertex:
+backend, frontend, transcription/summarization services, infra) used to live
+under `app/` in this same repo, but was split out via `git subtree split`
+(history preserved) into a separate sibling repo, **`../test orchestration
+application/`** — this is the "two separate folders" layout documented in this
+project's `README.md`. Implementing a ticket means opening Claude Code rooted
+in that sibling repo (with its own `CLAUDE.md`, copied/adapted from this one,
+and its own `.mcp.json` + `/mcp` login — MCP config is per-project-root), not
+this orchestrator repo. Pipeline commands (`npm run requirements`, `npm run
+push`, `npm run visual`) still run from here.
 
 ### Persistence architecture (decided during KAN-2 planning)
 
