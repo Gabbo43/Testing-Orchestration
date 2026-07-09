@@ -144,8 +144,8 @@ First decide your folder layout — it changes exactly one thing (where
 `templates/CLAUDE.md` and `.mcp.json` need to live for Phase 2). Both options
 are documented in full below:
 
-- **[Option A — same folder](#option-a-orchestrator-and-project-in-the-same-folder)**: orchestrator + your product code live in one repo (this repo does this, with the product under `app/`).
-- **[Option B — two folders](#option-b-orchestrator-and-project-in-two-separate-folders)**: orchestrator lives in its own repo, your product lives in a completely separate repo.
+- **[Option A — same folder](#option-a-orchestrator-and-project-in-the-same-folder)**: orchestrator + your product code live in one repo.
+- **[Option B — two folders](#option-b-orchestrator-and-project-in-two-separate-folders)**: orchestrator lives in its own repo, your product lives in a completely separate repo (this repo does this now — see below).
 
 ### 0. Prerequisites (you already have these)
 Node 20+, npm. Plus a **Jira Cloud** site and the **Claude Code** CLI.
@@ -203,18 +203,25 @@ Atlassian MCP server already does this natively.
 
 ## Option A: orchestrator and project in the same folder
 
-This is what **this repo** does: the pipeline tooling (`src/`, `config/`,
-`templates/`, this `README.md`) lives at the root, and the actual product
-code lives under `app/` as a subfolder — one repo, one git history.
+The pipeline tooling (`src/`, `config/`, `templates/`, this `README.md`)
+lives at the root, and the actual product code lives under `app/` as a
+subfolder — one repo, one git history.
+
+> **This repo actually started out this way** (product code lived under
+> `app/` here), and was later split into Option B once the product outgrew
+> sharing a repo with the pipeline tooling — see the callout in Option B
+> below for how that migration works if you ever need to do the same.
 
 **Setup specifics for this layout:**
 1. Do Setup steps 0–3 as normal, from the repo root.
 2. Steps 4–5 happen **in the same root**, not a different folder: `.mcp.json`
    already lives at the repo root (no copying needed), and `CLAUDE.md` at the
    repo root doubles as your `templates/CLAUDE.md` copy — just make sure it
-   explicitly documents where the product code lives (this repo's `CLAUDE.md`
-   has a "Product code location" section pointing at `app/`, so Claude Code
-   never mixes up pipeline tooling with product code).
+   explicitly documents where the product code lives (e.g. a "Product code
+   location" section pointing at `app/`), so Claude Code never mixes up
+   pipeline tooling with product code. (This repo has no root `CLAUDE.md` of
+   its own — it's since moved to Option B, where that file belongs in the
+   product repo instead — see below.)
 3. Open Claude Code at the repo root for **everything** — running
    `npm run requirements`, and asking Claude to implement a ticket that lives
    under `app/`. One `/mcp` login covers both.
@@ -231,6 +238,20 @@ repo later.
 
 Here the orchestrator and your actual product are **two independent repos** —
 e.g. `~/code/ai-dev-orchestra/` and `~/code/my-product/`.
+
+> **This repo is a live example of this layout.** Its product code used to
+> live under `app/` (Option A above); it was later extracted into its own
+> sibling repo with full commit history preserved, via:
+> ```bash
+> git subtree split --prefix=app -b app-history
+> ```
+> `app-history` is then a standalone branch containing only the commits that
+> touched `app/`, rewritten so `app/xyz` becomes just `xyz` at the new repo's
+> root — clone/pull that branch into a fresh folder, and the original repo's
+> own history is untouched (nothing is lost on either side). The original
+> repo's `app/` folder is then removed (`git rm -r app`) since it's now
+> redundant, and the new repo gets its own `.mcp.json` + adapted `CLAUDE.md`
+> per the setup steps below.
 
 **Setup specifics for this layout:**
 1. Do Setup steps 0–3 **inside the orchestrator folder only** — that's the
@@ -420,5 +441,7 @@ src/orchestrate.mjs   runs 1 (+1.5) for you
 src/check.mjs         connectivity test for all three models + Jira
 src/lib/gemini.mjs    Gemini API wrapper (text/JSON/image) — no Jira access
 src/lib/jira.mjs      Jira REST API v2 client (API token) — used by the scripts, not by Gemini or Claude
-app/                  example product code living in the same repo (Option A layout)
 ```
+No product code lives in this repo — it's paired with a separate sibling
+repo (Option B above). If you're using Option A instead, your product code
+would live in a subfolder here (e.g. `app/`) alongside the files above.
