@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ApiError,
+  approvePrescription,
   getBooking,
   getNote,
   getTranscript,
   postNote,
   postTranscript,
+  resolveSuggestion,
+  sendPrescription,
+  updateMedications,
   type BookingDetailOut,
   type NoteOut,
   type TranscriptOut,
@@ -23,9 +27,22 @@ export default function ConsultationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [recordingState, setRecordingState] = useState<RecordingState>("idle");
   const [noteState, setNoteState] = useState<NoteState>("idle");
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [medicationsDraft, setMedicationsDraft] = useState("");
+  const [savingMedications, setSavingMedications] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+
+  // Keyed on the medications *content*, not the `note` object identity, so
+  // an unrelated update (e.g. accepting a suggestion, which only touches
+  // diagnosis) doesn't clobber medication edits the doctor has in progress.
+  const medicationsKey = note?.medications.join("\n") ?? "";
+  useEffect(() => {
+    setMedicationsDraft(medicationsKey);
+  }, [medicationsKey]);
 
   const generateNote = useCallback(async () => {
     if (!bookingId) return;
@@ -92,6 +109,62 @@ export default function ConsultationDetailPage() {
     mediaRecorderRef.current?.stop();
   }
 
+  async function handleResolve(suggestionId: string, accept: boolean) {
+    if (!bookingId) return;
+    setResolvingId(suggestionId);
+    try {
+      const result = await resolveSuggestion(bookingId, suggestionId, accept);
+      setNote(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update the suggestion.");
+    } finally {
+      setResolvingId(null);
+    }
+  }
+
+  async function handleSaveMedications() {
+    if (!bookingId) return;
+    const medications = medicationsDraft
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    setSavingMedications(true);
+    try {
+      const result = await updateMedications(bookingId, medications);
+      setNote(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to save the prescription.");
+    } finally {
+      setSavingMedications(false);
+    }
+  }
+
+  async function handleApprove() {
+    if (!bookingId) return;
+    setApproving(true);
+    try {
+      const result = await approvePrescription(bookingId);
+      setNote(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to approve the prescription.");
+    } finally {
+      setApproving(false);
+    }
+  }
+
+  async function handleSendPrescription() {
+    if (!bookingId) return;
+    setSending(true);
+    try {
+      const result = await sendPrescription(bookingId);
+      setNote(result);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to send the prescription.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function handleUpload(audio: Blob) {
     if (!bookingId) return;
     setRecordingState("uploading");
@@ -144,6 +217,39 @@ export default function ConsultationDetailPage() {
       <h2>Transcript</h2>
       {transcript ? <p>{transcript.text}</p> : <p>No transcript yet.</p>}
 
+      <h2>Clinical Alerts</h2>
+      {note && note.suggestions.length === 0 && <p>No suggestions.</p>}
+      {note && note.suggestions.length > 0 && (
+        <ul>
+          {note.suggestions.map((suggestion) => (
+            <li key={suggestion.id}>
+              <span>AI Suggestion</span>
+              <p>{suggestion.text}</p>
+              {suggestion.status === "pending" ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={resolvingId === suggestion.id}
+                    onClick={() => handleResolve(suggestion.id, true)}
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resolvingId === suggestion.id}
+                    onClick={() => handleResolve(suggestion.id, false)}
+                  >
+                    Reject
+                  </button>
+                </>
+              ) : (
+                <p>{suggestion.status === "accepted" ? "Accepted" : "Rejected"}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <h2>Clinical Note</h2>
       {noteState === "generating" && <p>Generating note...</p>}
       {noteState === "idle" && !note && <p>No note yet.</p>}
@@ -159,14 +265,42 @@ export default function ConsultationDetailPage() {
           <h3>Diagnosis</h3>
           <p>{note.diagnosis || "—"}</p>
           <h3>Draft Prescription</h3>
-          {note.medications.length > 0 ? (
-            <ul>
-              {note.medications.map((medication, index) => (
-                <li key={index}>{medication}</li>
-              ))}
-            </ul>
+          {note.prescription_status === "approved" ? (
+            <div>
+              {note.medications.length > 0 ? (
+                <ul>
+                  {note.medications.map((medication, index) => (
+                    <li key={index}>{medication}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No medications suggested.</p>
+              )}
+              <p>Approved{note.approved_at ? ` at ${new Date(note.approved_at).toLocaleString()}` : ""}</p>
+              <button type="button" onClick={handleSendPrescription} disabled={sending}>
+                Send Prescription
+              </button>
+              {note.sent_at && (
+                <p>
+                  Sent to {note.sent_to} at {new Date(note.sent_at).toLocaleString()}
+                </p>
+              )}
+            </div>
           ) : (
-            <p>No medications suggested.</p>
+            <div>
+              <label htmlFor="medications-draft">Medications (one per line)</label>
+              <textarea
+                id="medications-draft"
+                value={medicationsDraft}
+                onChange={(event) => setMedicationsDraft(event.target.value)}
+              />
+              <button type="button" onClick={handleSaveMedications} disabled={savingMedications}>
+                Save
+              </button>
+              <button type="button" onClick={handleApprove} disabled={approving}>
+                Approve
+              </button>
+            </div>
           )}
         </div>
       )}

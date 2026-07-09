@@ -20,8 +20,21 @@ const fakeNote = {
   examination: "Chest clear.",
   diagnosis: "Viral URI.",
   medications: ["Paracetamol 500mg PRN"],
+  suggestions: [],
+  prescription_status: "draft" as const,
+  approved_at: null,
+  sent_at: null,
+  sent_to: null,
+  generation_ms: 1500,
   created_at: "2026-07-02T09:05:00Z",
   updated_at: "2026-07-02T09:05:00Z",
+};
+
+const fakeNoteWithSuggestion = {
+  ...fakeNote,
+  suggestions: [
+    { id: "s1", text: "Consider ordering a Chest X-Ray.", status: "pending" as const },
+  ],
 };
 
 class FakeMediaRecorder {
@@ -187,5 +200,247 @@ describe("ConsultationDetailPage", () => {
 
     expect(await screen.findByText("Viral URI.")).toBeInTheDocument();
     expect(postNoteSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows a pending suggestion with an AI Suggestion label and Accept/Reject buttons", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue(fakeNoteWithSuggestion);
+
+    renderPage();
+
+    expect(await screen.findByText("AI Suggestion")).toBeInTheDocument();
+    expect(await screen.findByText("Consider ordering a Chest X-Ray.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /accept/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /reject/i })).toBeInTheDocument();
+  });
+
+  it("accepting a suggestion updates the diagnosis and hides the buttons", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue(fakeNoteWithSuggestion);
+    const resolveSpy = vi.spyOn(api, "resolveSuggestion").mockResolvedValue({
+      ...fakeNoteWithSuggestion,
+      diagnosis: "Viral URI.\nConsider ordering a Chest X-Ray.",
+      suggestions: [{ ...fakeNoteWithSuggestion.suggestions[0], status: "accepted" }],
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /accept/i }));
+
+    expect(resolveSpy).toHaveBeenCalledWith("b1", "s1", true);
+    expect(await screen.findByText("Accepted")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /accept/i })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/Viral URI\.\s+Consider ordering a Chest X-Ray\./)
+    ).toBeInTheDocument();
+  });
+
+  it("rejecting a suggestion leaves the diagnosis unchanged and hides the buttons", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue(fakeNoteWithSuggestion);
+    const resolveSpy = vi.spyOn(api, "resolveSuggestion").mockResolvedValue({
+      ...fakeNoteWithSuggestion,
+      suggestions: [{ ...fakeNoteWithSuggestion.suggestions[0], status: "rejected" }],
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /reject/i }));
+
+    expect(resolveSpy).toHaveBeenCalledWith("b1", "s1", false);
+    expect(await screen.findByText("Rejected")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reject/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Viral URI.")).toBeInTheDocument();
+  });
+
+  it("shows an already-resolved suggestion's state directly, with no buttons", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue({
+      ...fakeNoteWithSuggestion,
+      suggestions: [{ ...fakeNoteWithSuggestion.suggestions[0], status: "accepted" }],
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Accepted")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /accept/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reject/i })).not.toBeInTheDocument();
+  });
+
+  it("edits and saves the medications, re-rendering with the returned list", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue(fakeNote);
+    const updateSpy = vi.spyOn(api, "updateMedications").mockResolvedValue({
+      ...fakeNote,
+      medications: ["Ibuprofen 400mg TID"],
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const textarea = await screen.findByLabelText(/medications/i);
+    expect(textarea).toHaveValue("Paracetamol 500mg PRN");
+
+    await user.clear(textarea);
+    await user.type(textarea, "Ibuprofen 400mg TID");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    expect(updateSpy).toHaveBeenCalledWith("b1", ["Ibuprofen 400mg TID"]);
+    expect(await screen.findByDisplayValue("Ibuprofen 400mg TID")).toBeInTheDocument();
+  });
+
+  it("approving the prescription locks it and shows the read-only view", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue(fakeNote);
+    const approveSpy = vi.spyOn(api, "approvePrescription").mockResolvedValue({
+      ...fakeNote,
+      prescription_status: "approved",
+      approved_at: "2026-07-02T09:10:00Z",
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /approve/i }));
+
+    expect(approveSpy).toHaveBeenCalledWith("b1");
+    expect(await screen.findByText(/Approved/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/medications/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Paracetamol 500mg PRN")).toBeInTheDocument();
+  });
+
+  it("shows an already-approved prescription as read-only on first render", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue({
+      ...fakeNote,
+      prescription_status: "approved",
+      approved_at: "2026-07-02T09:10:00Z",
+    });
+
+    renderPage();
+
+    expect(await screen.findByText(/Approved/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/medications/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /approve/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a Send Prescription button for an approved note", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue({
+      ...fakeNote,
+      prescription_status: "approved",
+      approved_at: "2026-07-02T09:10:00Z",
+    });
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("button", { name: /send prescription/i })
+    ).toBeInTheDocument();
+  });
+
+  it("sending the prescription shows who it was sent to", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue({
+      ...fakeNote,
+      prescription_status: "approved",
+      approved_at: "2026-07-02T09:10:00Z",
+    });
+    const sendSpy = vi.spyOn(api, "sendPrescription").mockResolvedValue({
+      ...fakeNote,
+      prescription_status: "approved",
+      approved_at: "2026-07-02T09:10:00Z",
+      sent_at: "2026-07-02T09:12:00Z",
+      sent_to: "jane@example.com",
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /send prescription/i }));
+
+    expect(sendSpy).toHaveBeenCalledWith("b1");
+    expect(await screen.findByText(/Sent to jane@example.com/)).toBeInTheDocument();
+  });
+
+  it("shows an already-sent prescription's info on first render, with the button still active", async () => {
+    vi.spyOn(api, "getBooking").mockResolvedValue(booking);
+    vi.spyOn(api, "getTranscript").mockResolvedValue({
+      booking_id: "b1",
+      text: "Existing transcript text.",
+      created_at: "2026-07-02T09:00:00Z",
+      updated_at: "2026-07-02T09:00:00Z",
+    });
+    vi.spyOn(api, "getNote").mockResolvedValue({
+      ...fakeNote,
+      prescription_status: "approved",
+      approved_at: "2026-07-02T09:10:00Z",
+      sent_at: "2026-07-02T09:12:00Z",
+      sent_to: "jane@example.com",
+    });
+
+    renderPage();
+
+    expect(await screen.findByText(/Sent to jane@example.com/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /send prescription/i })
+    ).toBeEnabled();
   });
 });
