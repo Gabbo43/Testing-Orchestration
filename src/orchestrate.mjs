@@ -15,20 +15,20 @@ async function main() {
   const briefPath = args.find((a) => !a.startsWith('--'));
 
   console.log('=== Phase 1: Requirements (Gemini) ===');
-  await generateBacklog({ briefPath });
+  const { baseName } = await generateBacklog({ briefPath });
 
   if (!auto) {
     console.log('=== Paused at human gate ===');
-    console.log('Review outputs/backlog.review.md, edit outputs/backlog.json, then:  npm run push');
+    console.log(`Review outputs/backlog-${baseName}.review.md, edit outputs/backlog-${baseName}.json, then:  npm run push -- ${baseName}`);
     return;
   }
 
   console.log('\n=== Phase 1.5: Push to Jira (--auto) ===');
-  await pushBacklog({ dryRun: false });
+  await pushBacklog({ dryRun: false, backlogName: baseName });
 
   console.log('\n=== Phase 2 & 3 are next (manual) ===');
   console.log('• Coding/testing: open Claude Code in your repo and ask it to implement a ticket (reads tickets via the Atlassian MCP).');
   console.log('• Visuals:        npm run visual -- <TICKET-KEY> diagram');
 }
 
-if (isMain(import.meta.url)) main().catch((e) => { console.error(e.message); process.exit(1); });
+if (isMain(import.meta.url)) main().catch((e) => { console.error(e.message); process.exitCode = 1; });

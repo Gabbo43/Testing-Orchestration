@@ -16,9 +16,9 @@ human.
 1. **Fetch** the ticket via the Atlassian MCP (`/mcp` must be connected — see this
    project's main README, Setup step 4). Read its summary, description, acceptance
    criteria, and any linked Epic/NFR tickets for context. If a source brief
-   markdown file exists under `inputs/` or `outputs/backlog.review.md` for this
-   ticket (in the orchestrator repo, if you're using the two-folder layout),
-   read that too for the original intent.
+   markdown file exists under `inputs/` or `outputs/backlog-*.review.md` for
+   this ticket (in the orchestrator repo, if you're using the two-folder
+   layout), read that too for the original intent.
 2. **Explain back** in plain English what you understood: the goal, the acceptance
    criteria, and how it fits the linked Epic/NFRs. This is a comprehension check,
    not a summary for its own sake.

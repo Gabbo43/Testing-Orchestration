@@ -35,8 +35,8 @@ Nobody needs to be in the same window. The tickets are the hand-off. That is
 
 There are two deliberate checkpoints so the automation never runs away:
 
-1. **After Gemini drafts the backlog** → you read `outputs/backlog.review.md`,
-   edit `outputs/backlog.json` if you disagree, *then* push to Jira. (You approve,
+1. **After Gemini drafts the backlog** → you read `outputs/backlog-<brief>.review.md`,
+   edit `outputs/backlog-<brief>.json` if you disagree, *then* push to Jira. (You approve,
    one command creates the tickets.)
 2. **Before Claude Code ships code** → it opens a Pull Request for you to
    approve, rather than pushing to main (see `templates/CLAUDE.md`).
@@ -293,13 +293,16 @@ this pipeline).
 ```bash
 npm run requirements -- inputs/example-brief.md
 ```
-Reads the brief, drafts an INVEST backlog, writes `outputs/backlog.json` +
-`outputs/backlog.review.md`. **Open the review file and edit the JSON.**
+Reads the brief, drafts an INVEST backlog, writes `outputs/backlog-example-brief.json` +
+`outputs/backlog-example-brief.review.md` (named after the brief file, so drafting
+requirements from multiple briefs never overwrites an earlier draft).
+**Open the review file and edit the JSON.**
 
 ### Phase 1.5 — Push to Jira (automated ticket entry)
 ```bash
-npm run push -- --dry-run     # preview what would be created
-npm run push                  # actually create the tickets
+npm run push -- example-brief --dry-run     # preview what would be created
+npm run push -- example-brief               # actually create the tickets
+npm run push                                # no name given -> uses the most recently drafted backlog
 ```
 
 Or do Phase 1 + 1.5 in one go:

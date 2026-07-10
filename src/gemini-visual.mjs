@@ -51,5 +51,5 @@ export async function makeVisual({ ticketKey, type = 'diagram' } = {}) {
 
 if (isMain(import.meta.url)) {
   makeVisual({ ticketKey: process.argv[2], type: process.argv[3] || 'diagram' })
-    .catch((e) => { console.error(e.message); process.exit(1); });
+    .catch((e) => { console.error(e.message); process.exitCode = 1; });
 }

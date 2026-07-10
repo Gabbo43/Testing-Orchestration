@@ -11,11 +11,31 @@ function acText(acList = []) {
   return '\n\nAcceptance criteria:\n' + acList.map((a) => `* ${a}`).join('\n');
 }
 
-export async function pushBacklog({ dryRun = false } = {}) {
+function resolveBacklogFile(backlogName) {
+  const outDir = path.join(ROOT, 'outputs');
+  if (backlogName) {
+    const file = path.join(outDir, `backlog-${backlogName}.json`);
+    if (!fs.existsSync(file)) {
+      throw new Error(`outputs/backlog-${backlogName}.json not found. Run \`npm run requirements -- <brief>\` first.`);
+    }
+    return file;
+  }
+  const candidates = fs.existsSync(outDir)
+    ? fs.readdirSync(outDir).filter((f) => /^backlog-.+\.json$/.test(f))
+    : [];
+  if (!candidates.length) {
+    throw new Error('No outputs/backlog-*.json found. Run `npm run requirements -- <brief>` first.');
+  }
+  candidates.sort((a, b) => fs.statSync(path.join(outDir, b)).mtimeMs - fs.statSync(path.join(outDir, a)).mtimeMs);
+  console.log(`No backlog specified — using the most recently drafted: outputs/${candidates[0]}`);
+  return path.join(outDir, candidates[0]);
+}
+
+export async function pushBacklog({ dryRun = false, backlogName } = {}) {
   const cfg = loadConfig();
   const projectKey = env('JIRA_PROJECT_KEY', 'PROJ');
-  const file = path.join(ROOT, 'outputs', 'backlog.json');
-  if (!fs.existsSync(file)) throw new Error('outputs/backlog.json not found. Run `npm run requirements` first.');
+  const file = resolveBacklogFile(backlogName);
+  const baseName = path.basename(file, '.json').replace(/^backlog-/, '');
   const backlog = JSON.parse(fs.readFileSync(file, 'utf8'));
 
   const created = [];
@@ -72,13 +92,16 @@ export async function pushBacklog({ dryRun = false } = {}) {
     return created;
   }
 
-  fs.writeFileSync(path.join(ROOT, 'outputs', 'backlog.created.json'), JSON.stringify(created, null, 2));
-  console.log(`\n✓ Created ${created.length} issues in ${projectKey}. Keys saved to outputs/backlog.created.json`);
+  const createdName = `backlog-${baseName}.created.json`;
+  fs.writeFileSync(path.join(ROOT, 'outputs', createdName), JSON.stringify(created, null, 2));
+  console.log(`\n✓ Created ${created.length} issues in ${projectKey}. Keys saved to outputs/${createdName}`);
   console.log(`  Next: open Claude Code in your repo and let it build from these tickets (see README, Phase 2).`);
   return created;
 }
 
 if (isMain(import.meta.url)) {
-  const dryRun = process.argv.includes('--dry-run');
-  pushBacklog({ dryRun }).catch((e) => { console.error(e.message); process.exit(1); });
+  const args = process.argv.slice(2);
+  const dryRun = args.includes('--dry-run');
+  const backlogName = args.find((a) => !a.startsWith('--'));
+  pushBacklog({ dryRun, backlogName }).catch((e) => { console.error(e.message); process.exitCode = 1; });
 }
