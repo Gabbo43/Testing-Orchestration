@@ -330,6 +330,19 @@ npm run visual -- PROJ-12 image      # generated illustration
 ```
 The result is attached back onto the Jira ticket.
 
+> **`image` needs Gemini billing enabled — `diagram` does not.** Gemini's free
+> tier grants **zero** quota for image-generation models (`GEMINI_IMAGE_MODEL`);
+> calling `npm run visual -- <KEY> image` on a free-tier API key fails with a
+> `429 RESOURCE_EXHAUSTED` / `limit: 0` error, no retry will fix it. `diagram`
+> uses a plain text model (same one Phase 1 uses) and works fine on the free
+> tier. To actually get images this way, enable billing for your API key's
+> project at https://aistudio.google.com/apikey (usage-priced, typically
+> fractions of a cent per image). If you'd rather not enable billing, skip
+> `image` and source illustrations/logos elsewhere instead — e.g. free,
+> permissively-licensed illustration sets (unDraw, Storyset) for artwork, or
+> have Claude Code build a simple geometric/text-based logo — and hand the
+> asset to Claude Code directly when it implements the relevant ticket.
+
 ---
 
 ## What Gemini is actually good for (beyond images/diagrams)
@@ -351,11 +364,15 @@ Worth using for more than pictures:
 - **Strong coding (~78% SWE-bench Verified).** Capable enough to act as a **second
   reviewer** of Claude's code, or a fallback coder.
 - **Free-tier Gemini API/CLI** makes it cheap to use as the "requirements +
-  research + visuals" utility model across the whole pipeline — this is the
-  free tier this project actually runs on.
+  research + diagrams" utility model across the whole pipeline — this is the
+  free tier this project actually runs on. **Image generation is the one
+  exception:** the free tier grants zero quota for Gemini's image models
+  (see the callout in Phase 3 above), so it needs billing enabled to actually
+  produce illustrations/logos — everything else in this list works free.
 
 So the current mental model for this pipeline: **Gemini = requirements writer
-*and* researcher/reviewer/illustrator, Claude = builder/tester.**
+*and* researcher/reviewer/diagrammer (illustrator too, if you enable image
+billing), Claude = builder/tester.**
 
 ---
 
