@@ -1,13 +1,7 @@
-// Sanity check: are all three models + Jira reachable with your .env?
+// Sanity check: are Gemini and Jira reachable with your .env?
 // Run:  npm run check
+// (Claude Code connects to Jira separately, through MCP. See README, Setup step 5.)
 import { env } from './lib/env.mjs';
-
-async function checkOpenAI() {
-  const key = env('OPENAI_API_KEY');
-  if (!key) return '⚠️  OPENAI_API_KEY not set';
-  const res = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
-  return res.ok ? `✓ OpenAI reachable (model: ${env('OPENAI_MODEL', 'gpt-5.1')})` : `✗ OpenAI ${res.status}`;
-}
 
 async function checkGemini() {
   const key = env('GEMINI_API_KEY');
@@ -26,6 +20,6 @@ async function checkJira() {
   return `✓ Jira reachable as ${me.displayName} (project: ${env('JIRA_PROJECT_KEY', '?')})`;
 }
 
-for (const check of [checkOpenAI, checkGemini, checkJira]) {
+for (const check of [checkGemini, checkJira]) {
   try { console.log(await check()); } catch (e) { console.log(`✗ ${e.message}`); }
 }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A connected multi-model engineering pipeline: ChatGPT writes requirements into Jira, Claude Code builds & tests from Jira, Gemini produces diagrams/images back onto Jira.",
+  "description": "AI orchestration pipeline: Gemini drafts requirements into Jira, Claude Code builds and tests from Jira, with a human review gate at each step.",
   "scripts": {
     "requirements": "node src/requirements.mjs",
     "push": "node src/push-to-jira.mjs",
@@ -12,8 +12,7 @@
     "check": "node src/check.mjs"
   },
   "dependencies": {
-    "@google/genai": "latest",
-    "openai": "latest"
+    "@google/genai": "latest"
   },
   "engines": {
     "node": ">=20.6.0"
